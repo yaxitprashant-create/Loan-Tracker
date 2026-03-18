@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hotel Patil Wada - Interactive POS</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        /* --- GLOBAL & MODERN CSS VARIABLES --- */
+        :root {
+            --primary: #007bff;
+            --primary-hover: #0056b3;
+            --success: #28a745;
+            --success-hover: #218838;
+            --danger: #dc3545;
+            --warning: #ff9800;
+            --dark: #343a40;
+            --light: #f8f9fa;
+            --bg: #f0f2f5;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --radius: 12px;
+            --transition: all 0.2s ease-in-out;
+        }
+
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: var(--bg); margin: 0; padding: 15px; color: #333; }
+        .container { max-width: 1200px; margin: auto; }
+        
+        /* --- ANIMATIONS --- */
+        @keyframes fadeInSlide {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); color: var(--success); }
+            100% { transform: scale(1); }
+        }
+        @keyframes slideUp {
+            from { bottom: -50px; opacity: 0; }
+            to { bottom: 20px; opacity: 1; }
+        }
+
+        /* --- TABS --- */
+        .tabs { display: flex; margin-bottom: 20px; background: #e2e8f0; border-radius: var(--radius); padding: 4px; overflow: hidden; flex-wrap: wrap; }
+        .tab-btn { flex: 1; padding: 12px; text-align: center; background: transparent; border: none; font-size: 14px; font-weight: 600; color: #64748b; cursor: pointer; border-radius: 8px; transition: var(--transition); min-width: 80px; }
+        .tab-btn:hover { color: var(--dark); }
+        .tab-btn.active { background: var(--card-bg); color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+        /* --- PANELS --- */
+        .panel { display: none; }
+        .panel.active { display: block; animation: fadeInSlide 0.3s ease-out forwards; }
+        .flex-container { display: flex; gap: 20px; flex-direction: column; }
+        @media (min-width: 769px) { .flex-container { flex-direction: row; } }
+
+        .card { background: var(--card-bg); padding: 20px; border-radius: var(--radius); box-shadow: var(--shadow); flex: 1; border: 1px solid rgba(0,0,0,0.05); }
+
+        /* --- CUSTOM ITEM BAR --- */
+        .custom-item-bar { display: flex; gap: 8px; margin-bottom: 15px; background: #f0f7ff; border: 1px dashed var(--primary); padding: 12px; border-radius: var(--radius); align-items: center;}
+        
+        /* --- MENU GRID --- */
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; max-height: 50vh; overflow-y: auto; padding-right: 5px; padding-bottom: 10px; }
+        .menu-grid::-webkit-scrollbar { width: 6px; }
+        .menu-grid::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        .icon-btn { background: var(--card-bg); border: 2px solid var(--border); border-radius: var(--radius); padding: 12px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; position: relative; overflow: hidden; transition: var(--transition); box-shadow: 0 2px 4px rgba(0,0,0,0.02);}
+        .icon-btn:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: var(--shadow); }
+        .icon-btn:active { transform: scale(0.96); }
+        
+        .icon-text { background: linear-gradient(135deg, var(--primary), #4facfe); color: #fff; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; font-weight: bold; font-size: 18px; box-shadow: 0 2px 5px rgba(0,123,255,0.3); }
+        .item-name { font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--dark); }
+        .item-price { font-size: 12px; color: var(--success); margin-top: 5px; font-weight: 700; background: #e6f4ea; padding: 2px 8px; border-radius: 10px; }
+
+        .icon-btn.portioned { padding: 0; cursor: default; }
+        .icon-btn.portioned:hover { transform: none; box-shadow: 0 2px 4px rgba(0,0,0,0.02); border-color: var(--border); }
+        .portioned-top { padding: 12px; width: 100%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+        .portion-btns { display: flex; width: 100%; border-top: 1px solid var(--border); margin-top: auto; }
+        .portion-btn { flex: 1; padding: 10px 2px; border: none; background: #f8fafc; cursor: pointer; font-size: 12px; font-weight: 600; color: #475569; transition: background 0.15s; }
+        .portion-btn:first-child { border-right: 1px solid var(--border); }
+        .portion-btn:hover { background: #e2e8f0; color: var(--primary); }
+        .portion-btn:active { background: #cbd5e1; }
+
+        /* --- TABLE --- */
+        table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 10px; font-size: 14px; }
+        th { background: var(--light); color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 11px; padding: 10px 5px; border-bottom: 2px solid var(--border); text-align: left; }
+        td { border-bottom: 1px solid var(--border); padding: 12px 5px; color: var(--dark); vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        
+        .qty-adjust { background: var(--light); border: 1px solid var(--border); color: var(--dark); width: 28px; height: 28px; border-radius: 50%; font-weight: bold; cursor: pointer; margin: 0 5px; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+        .qty-adjust:hover { background: #e2e8f0; }
+        .qty-adjust:active { transform: scale(0.9); }
+        .total-row { font-weight: 700; font-size: 1.2em; color: var(--dark); }
+        .pop-anim { animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+        /* --- BUTTONS & INPUTS --- */
+        .action-btn { background: var(--success); color: #fff; padding: 12px 15px; border: none; border-radius: 8px; width: 100%; font-weight: 600; margin-top: 10px; font-size: 15px; cursor: pointer; transition: var(--transition); box-shadow: 0 2px 4px rgba(40,167,69,0.2); }
+        .action-btn:hover { background: var(--success-hover); transform: translateY(-1px); box-shadow: 0 4px 6px rgba(40,167,69,0.3); }
+        .action-btn:active { transform: translateY(1px); }
+        
+        .print-btn { background: var(--primary); box-shadow: 0 2px 4px rgba(0,123,255,0.2); }
+        .print-btn:hover { background: var(--primary-hover); box-shadow: 0 4px 6px rgba(0,123,255,0.3); }
+        .bt-btn { background: #6f42c1; box-shadow: 0 2px 4px rgba(111,66,193,0.2); }
+        .bt-btn:hover { background: #59339d; }
+        .checkout-btn { background: var(--warning); color: #fff; box-shadow: 0 2px 4px rgba(255,152,0,0.2); }
+        .checkout-btn:hover { background: #e68a00; }
+        
+        .delete-btn { background: #fee2e2; color: var(--danger); border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: 0.2s; }
+        .delete-btn:hover { background: #fca5a5; color: #fff; }
+        .paid-btn { background: #dcfce7; color: var(--success); border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: 0.2s; }
+        .paid-btn:hover { background: #86efac; color: #166534; }
+
+        input, select { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 14px; transition: border-color 0.2s; background: var(--light); }
+        input:focus, select:focus { outline: none; border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(0,123,255,0.1); }
+        
+        .checkbox-label { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; margin-bottom: 15px; cursor: pointer; color: var(--dark); }
+        .checkbox-label input { width: 18px; height: 18px; margin: 0; cursor: pointer; accent-color: var(--primary); }
+
+        /* --- UTILS --- */
+        .header-text { text-align: center; margin-bottom: 15px; }
+        .header-text h2 { margin: 0 0 5px 0; font-size: 22px; color: var(--dark); }
+        
+        .stat-box { background: var(--light); padding: 25px; border-radius: var(--radius); text-align: center; margin-bottom: 15px; border: 1px solid var(--border); }
+        .stat-box h3 { margin: 0 0 10px 0; color: #64748b; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;}
+        .stat-box .amount { font-size: 2.5em; font-weight: 800; color: var(--success); }
+        .stat-box.debt .amount { color: var(--danger); }
+
+        #btStatus { text-align: center; font-size: 12px; font-weight: bold; color: var(--danger); margin-top: 10px; background: #fee2e2; padding: 5px; border-radius: 4px; display: inline-block; width: 100%;}
+        #btStatus.connected { color: #155724; background: #d4edda; }
+
+        /* --- CUSTOM TOAST NOTIFICATIONS --- */
+        #toastContainer { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .toast { background: #333; color: white; padding: 12px 24px; border-radius: 30px; font-size: 14px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: flex; align-items: center; gap: 8px; }
+        .toast.success { background: var(--success); }
+        .toast.error { background: var(--danger); }
+        .toast.warning { background: var(--warning); color: #fff; }
+
+        /* --- CUSTOM MODAL (CONFIRM DIALOG) --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(2px); z-index: 10000; display: none; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; }
+        .modal-overlay.active { display: flex; opacity: 1; }
+        .modal-box { background: #fff; padding: 24px; border-radius: var(--radius); width: 90%; max-width: 320px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); transform: scale(0.9); transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); text-align: center; }
+        .modal-overlay.active .modal-box { transform: scale(1); }
+        .modal-title { margin: 0 0 10px 0; font-size: 18px; color: var(--dark); }
+        .modal-text { margin: 0 0 20px 0; font-size: 14px; color: #64748b; }
+        .modal-actions { display: flex; gap: 10px; }
+        .modal-btn { flex: 1; padding: 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .modal-btn-cancel { background: var(--light); color: var(--dark); }
+        .modal-btn-cancel:hover { background: #e2e8f0; }
+        .modal-btn-confirm { background: var(--danger); color: white; }
+        .modal-btn-confirm:hover { background: #c82333; }
+
+        .empty-state { padding: 30px 10px; text-align: center; color: #94a3b8; font-style: italic; font-size: 14px; }
+
+        /* --- MOBILE OPTIMIZATION --- */
+        @media (max-width: 768px) {
+            .custom-item-bar { flex-wrap: wrap; gap: 5px; padding: 10px;}
+            .custom-item-bar input { margin-bottom: 5px; flex: 1 1 45%; }
+            .custom-item-bar button { margin-top: 0; flex: 1 1 100%; padding: 10px; }
+            .tabs { flex-wrap: wrap; }
+            .tab-btn { flex-basis: 40%; }
+            .flex-container { flex-direction: column; }
+        }
+
+        /* --- 58mm BROWSER PRINT OPTIMIZATION --- */
+        @media print {
+            body { padding: 0; margin: 0; background: white; }
+            .tabs, .left-panel, .print-controls, .qty-adjust, #toastContainer, .modal-overlay, .custom-item-bar { display: none !important; }
+            .card.right-panel { width: 48mm !important; margin: 0; box-shadow: none; padding: 0; font-family: 'Courier New', Courier, monospace; border: none; }
+            table { font-size: 10px; width: 100%; margin-top: 5px; }
+            th { border-bottom: 1px dashed #000; background: transparent; color: #000; padding: 3px 0; }
+            td { padding: 3px 0; border-bottom: 1px dashed #000; }
+            .header-text h2 { font-size: 14px; text-align: center; margin: 5px 0; color: #000; }
+            .header-text p { font-size: 10px; text-align: center; margin: 2px 0; }
+            #qrcode img { width: 80px !important; height: 80px !important; margin: 5px auto; } 
+            .total-row { font-size: 12px; color: #000; }
+            .total-row td { border-bottom: none; border-top: 1px solid #000; padding-top: 5px;}
+        }
+    </style>
+</head>
+<body>
+
+<div class="modal-overlay" id="customModal">
+    <div class="modal-box">
+        <h3 class="modal-title" id="modalTitle">Confirm</h3>
+        <p class="modal-text" id="modalText">Are you sure?</p>
+        <div class="modal-actions">
+            <button class="modal-btn modal-btn-cancel" onclick="closeModal()">Cancel</button>
+            <button class="modal-btn modal-btn-confirm" id="modalConfirmBtn">Yes, do it</button>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<div class="container">
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('billingTab')">🛒 POS / Billing</button>
+        <button class="tab-btn" onclick="switchTab('transactionsTab')">💸 Payables</button>
+        <button class="tab-btn" onclick="switchTab('reportsTab')">📈 Sales</button>
+        <button class="tab-btn" onclick="switchTab('historyTab')">🕒 History</button>
+        <button class="tab-btn" onclick="switchTab('adminTab')">⚙️ Admin</button>
+    </div>
+
+    <div id="billingTab" class="panel active">
+        <div class="flex-container">
+            <div class="card left-panel">
+                
+                <h3 style="margin-top:0; font-size: 14px; color: #64748b; margin-bottom: 8px;">Add Custom / One-Time Item</h3>
+                <div class="custom-item-bar">
+                    <input type="text" id="customItemName" placeholder="Item Name (e.g. Ice Cream)" style="margin-bottom: 0; flex: 2; background: #fff;">
+                    <input type="number" id="customItemPrice" placeholder="Price (₹)" style="margin-bottom: 0; flex: 1; background: #fff;">
+                    <button class="action-btn" onclick="addCustomItemToBill()" style="margin-top: 0; width: auto; padding: 12px 20px; background: var(--primary);">Add</button>
+                </div>
+
+                <hr style="border: 0; border-top: 1px solid var(--border); margin: 15px 0;">
+
+                <h3 style="margin-top:0; font-size: 14px; color: #64748b; margin-bottom: 8px;">Tap Menu Item</h3>
+                <div id="menuGrid" class="menu-grid"></div>
+            </div>
+
+            <div class="card right-panel" id="printableArea">
+                <div class="header-text">
+                    <h2>हॉटेल पाटीलवाडा फार्म </h2>
+                    <p>Customer Bill</p>
+                    <p id="dateDisplay" style="font-size: 11px; margin-top:5px; font-style: italic;"></p>
+                </div>
+                
+                <table>
+                    <thead>
+                        <tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Total</th></tr>
+                    </thead>
+                    <tbody id="billBody"></tbody>
+                    <tfoot>
+                        <tr class="total-row">
+                            <td colspan="2" style="text-align: right; padding-top: 15px;">Grand Total:</td>
+                            <td id="grandTotal" style="text-align: right; padding-top: 15px; color: var(--success);">₹0</td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                <div style="text-align: center; margin-top: 15px;">
+                    <div id="qrcode" style="display: inline-block;"></div>
+                    <p id="qrText" style="font-size: 10px; margin-top: 5px; font-weight: bold; display: none;">Scan to Pay</p>
+                </div>
+
+                <div style="text-align: center; margin-top: 15px; font-size: 11px; font-family: 'Courier New', monospace; margin-bottom: 10px; color: #666;">
+                    <p>Thank you for visiting!</p>
+                </div>
+
+                <div class="print-controls" style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px;">
+                    <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                        <button class="action-btn bt-btn" onclick="connectBluetooth()" style="margin-top: 0; font-size: 13px;">🔗 Connect BT</button>
+                        <button class="action-btn bt-btn" onclick="printViaBluetooth()" style="margin-top: 0; font-size: 13px;">🖨️ BT Print</button>
+                    </div>
+                    <div id="btStatus">Bluetooth Disconnected</div>
+                    <hr style="border: 0; border-top: 1px dashed var(--border); margin: 15px 0;">
+                    <button class="action-btn print-btn" onclick="window.print()">🌐 Standard Print (58mm)</button>
+                    <button class="action-btn checkout-btn" onclick="checkoutAndSave()">✅ Checkout & Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="transactionsTab" class="panel">
+        <div class="flex-container">
+            <div class="card left-panel">
+                <h2>Add Pending Payment</h2>
+                <input type="text" id="payeeName" placeholder="Vendor Name (e.g., Ramesh)">
+                <input type="text" id="payeeReason" placeholder="Reason (e.g., Vegetables, Milk)">
+                <input type="number" id="payeeAmount" placeholder="Amount (₹)">
+                <button class="action-btn" onclick="addTransaction()">Save Payable</button>
+            </div>
+            <div class="card right-panel">
+                <h2>Money to Give</h2>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead><tr><th>Date</th><th>To</th><th>Reason</th><th>Amount</th><th>Action</th></tr></thead>
+                        <tbody id="transactionsTableBody"></tbody>
+                        <tfoot><tr class="total-row"><td colspan="3" style="text-align: right; padding-top:15px;">Total Pending:</td><td id="transactionsTotalDisplay" colspan="2" style="color: var(--danger); padding-top:15px;">₹0</td></tr></tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="reportsTab" class="panel">
+        <div class="card">
+            <h2>Sales Dashboard</h2>
+            <div class="flex-container">
+                <div class="stat-box"><h3>Today's Sales</h3><div class="amount" id="dailySales">₹0</div></div>
+                <div class="stat-box"><h3>This Month's Sales</h3><div class="amount" id="monthlySales">₹0</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="historyTab" class="panel">
+        <div class="card">
+            <h2>Order History</h2>
+            <div style="margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap;">
+                <input type="date" id="searchDate" onchange="filterHistory()" style="margin-bottom: 0; flex: 1; min-width: 150px;">
+                <button class="action-btn" onclick="document.getElementById('searchDate').value=''; filterHistory();" style="margin-top: 0; width: auto; background: var(--dark);">Clear Filter</button>
+            </div>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead><tr><th>Date & Time</th><th>Amount</th><th>Action</th></tr></thead>
+                    <tbody id="historyTableBody"></tbody>
+                    <tfoot><tr class="total-row"><td style="text-align: right; padding-top:15px;">Total Shown:</td><td id="historyTotalDisplay" colspan="2" style="padding-top:15px; color:var(--success);">₹0</td></tr></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="adminTab" class="panel">
+        <div class="flex-container">
+            <div class="card left-panel">
+                <h2>Add Menu Item</h2>
+                <input type="text" id="newMenuName" placeholder="Item Name (e.g., Chicken Thali)">
+                
+                <label class="checkbox-label">
+                    <input type="checkbox" id="hasPortions" onchange="togglePortionInputs()"> 
+                    This item has Half & Full portions
+                </label>
+
+                <div id="singlePriceDiv">
+                    <input type="number" id="newMenuPrice" placeholder="Standard Price (₹)">
+                </div>
+
+                <div id="portionPriceDiv" style="display: none; gap: 10px;">
+                    <input type="number" id="halfPrice" placeholder="Half Price (₹)" style="flex: 1; margin-bottom: 0;">
+                    <input type="number" id="fullPrice" placeholder="Full Price (₹)" style="flex: 1; margin-bottom: 0;">
+                </div>
+
+                <button class="action-btn" onclick="saveMenuItem()" style="margin-bottom: 25px;">💾 Save Item</button>
+
+                <div style="background: var(--light); border: 1px solid var(--border); padding: 15px; border-radius: var(--radius);">
+                    <h3 style="margin-top: 0; color: var(--dark); font-size: 16px;">Sync / Backup Data</h3>
+                    <button class="action-btn" onclick="exportData()" style="background: #3b82f6; margin-top: 5px;">⬇️ Export Data (Download)</button>
+                    <hr style="border: 0; border-top: 1px dashed var(--border); margin: 15px 0;">
+                    <label style="font-size: 12px; font-weight: 600; color: #64748b;">Upload File to Import:</label>
+                    <input type="file" id="importFile" accept=".json" style="padding: 8px; background: #fff; border: 1px dashed var(--border);">
+                    <button class="action-btn" style="background: #10b981; margin-top: 0;" onclick="importData()">⬆️ Import Overwrite</button>
+                </div>
+            </div>
+            
+            <div class="card right-panel">
+                <h2>Saved Items</h2>
+                <div style="overflow-x: auto; max-height: 500px; overflow-y: auto;">
+                    <table>
+                        <thead><tr><th>Name</th><th>Price</th><th>Action</th></tr></thead>
+                        <tbody id="menuTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // ==========================================
+    // UI UTILITIES (TOASTS & MODALS)
+    // ==========================================
+    function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        
+        let icon = '✅';
+        if(type === 'error') icon = '❌';
+        if(type === 'warning') icon = '⚠️';
+        
+        toast.innerHTML = `<span>${icon}</span> ${message}`;
+        container.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(20px)';
+            toast.style.transition = 'all 0.3s ease';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+
+    let modalConfirmCallback = null;
+    function showConfirm(title, text, confirmText, callback, isDanger = true) {
+        document.getElementById('modalTitle').innerText = title;
+        document.getElementById('modalText').innerText = text;
+        const btn = document.getElementById('modalConfirmBtn');
+        btn.innerText = confirmText;
+        
+        if (isDanger) {
+            btn.style.background = 'var(--danger)';
+        } else {
+            btn.style.background = 'var(--success)';
+        }
+
+        modalConfirmCallback = callback;
+        document.getElementById('customModal').classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('customModal').classList.remove('active');
+        modalConfirmCallback = null;
+    }
+
+    document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+        if (modalConfirmCallback) modalConfirmCallback();
+        closeModal();
+    });
+
+    // --- Data Storage ---
+    let menuItems = JSON.parse(localStorage.getItem('patilWadaMenu') || '[]');
+    let salesHistory = JSON.parse(localStorage.getItem('patilWadaSales') || '[]');
+    let pendingTransactions = JSON.parse(localStorage.getItem('patilWadaTransactions') || '[]');
+    let currentBill = []; 
+    const UPI_ID = "paytm.s1wryni@pty";
+    let printCharacteristic = null;
+
+    window.onload = function() {
+        updateAdminTable();
+        renderMenuGrid();
+        calculateReports();
+        renderHistoryTable();
+        renderTransactionsTable();
+        updateDateDisplay();
+        setInterval(updateDateDisplay, 60000); 
+    };
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        
+        const btns = document.querySelectorAll('.tab-btn');
+        for(let btn of btns) {
+            if(btn.getAttribute('onclick').includes(tabId)) {
+                btn.classList.add('active');
+            }
+        }
+        
+        if(tabId === 'reportsTab') calculateReports();
+        if(tabId === 'historyTab') filterHistory(); 
+        if(tabId === 'transactionsTab') renderTransactionsTable();
+    }
+
+    function updateDateDisplay() {
+        const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit' };
+        document.getElementById('dateDisplay').innerText = new Date().toLocaleDateString('en-IN', options);
+    }
+
+    // ==========================================
+    // MENU GRID & BILLING LOGIC
+    // ==========================================
+
+    function renderMenuGrid() {
+        const grid = document.getElementById('menuGrid');
+        if (menuItems.length === 0) {
+            grid.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;">Menu is empty. Add items in the Admin tab.</div>';
+            return;
+        }
+
+        grid.innerHTML = menuItems.map((item, index) => {
+            const initial = item.name.charAt(0).toUpperCase();
+            if (item.isPortion) {
+                return `
+                <div class="icon-btn portioned">
+                    <div class="portioned-top">
+                        <div class="icon-text">${initial}</div>
+                        <div class="item-name">${item.name}</div>
+                    </div>
+                    <div class="portion-btns">
+                        <button class="portion-btn" onclick="addItemToBill(${index}, 'half')">Half<br>₹${item.halfPrice}</button>
+                        <button class="portion-btn" onclick="addItemToBill(${index}, 'full')">Full<br>₹${item.fullPrice}</button>
+                    </div>
+                </div>`;
+            } else {
+                return `
+                <div class="icon-btn" onclick="addItemToBill(${index})">
+                    <div class="icon-text">${initial}</div>
+                    <div class="item-name">${item.name}</div>
+                    <div class="item-price">₹${item.price}</div>
+                </div>`;
+            }
+        }).join('');
+    }
+
+    function triggerTotalPop() {
+        const totalEl = document.getElementById('grandTotal');
+        totalEl.classList.remove('pop-anim');
+        void totalEl.offsetWidth; // trigger reflow
+        totalEl.classList.add('pop-anim');
+    }
+
+    function addItemToBill(index, portionType = null) {
+        const baseItem = menuItems[index];
+        let actualName = baseItem.name;
+        let actualPrice = baseItem.price;
+
+        if (portionType === 'half') { actualName += " (H)"; actualPrice = baseItem.halfPrice; } 
+        else if (portionType === 'full') { actualName += " (F)"; actualPrice = baseItem.fullPrice; }
+
+        const existingItem = currentBill.find(b => b.name === actualName && b.price === actualPrice);
+        if (existingItem) { existingItem.qty += 1; } 
+        else { currentBill.push({ name: actualName, price: actualPrice, qty: 1 }); }
+        
+        renderBillTable();
+        triggerTotalPop();
+    }
+
+    // --- NEW: CUSTOM ITEM LOGIC ---
+    function addCustomItemToBill() {
+        const nameInput = document.getElementById('customItemName');
+        const priceInput = document.getElementById('customItemPrice');
+        
+        const name = nameInput.value.trim();
+        const price = parseFloat(priceInput.value);
+
+        if (!name || isNaN(price) || price < 0) {
+            return showToast("Please enter a valid item name and price.", "warning");
+        }
+
+        const existingItem = currentBill.find(b => b.name === name && b.price === price);
+        if (existingItem) { 
+            existingItem.qty += 1; 
+        } else { 
+            currentBill.push({ name: name, price: price, qty: 1 }); 
+        }
+
+        nameInput.value = '';
+        priceInput.value = '';
+        
+        renderBillTable();
+        triggerTotalPop();
+        showToast(`Added ${name} to bill`, "success");
+    }
+
+    function adjustQty(index, delta) {
+        currentBill[index].qty += delta;
+        if (currentBill[index].qty <= 0) currentBill.splice(index, 1);
+        renderBillTable();
+        triggerTotalPop();
+    }
+
+    function renderBillTable() {
+        const tbody = document.getElementById('billBody');
+        if (currentBill.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3"><div class="empty-state">Cart is empty. Tap items to add.</div></td></tr>';
+            document.getElementById('grandTotal').innerText = `₹0`;
+            document.getElementById('qrText').style.display = "none";
+            document.getElementById("qrcode").innerHTML = "";
+            return;
+        }
+
+        let grandTotal = 0;
+        tbody.innerHTML = currentBill.map((item, index) => {
+            const itemTotal = item.qty * item.price;
+            grandTotal += itemTotal;
+            return `<tr>
+                <td style="font-weight: 600;">${item.name}</td>
+                <td style="white-space: nowrap; text-align:center;">
+                    <button class="qty-adjust" onclick="adjustQty(${index}, -1)">-</button>
+                    <span style="display:inline-block; width: 15px; font-weight:bold;">${item.qty}</span>
+                    <button class="qty-adjust" onclick="adjustQty(${index}, 1)">+</button>
+                </td>
+                <td style="text-align:right; font-weight:bold; color:var(--success);">₹${itemTotal}</td>
+            </tr>`;
+        }).join('');
+        
+        document.getElementById('grandTotal').innerText = `₹${grandTotal}`;
+        generateQRCode(grandTotal); 
+    }
+
+    function generateQRCode(amount) {
+        const qrContainer = document.getElementById("qrcode");
+        const qrText = document.getElementById("qrText");
+        qrContainer.innerHTML = ""; 
+        if (amount > 0) {
+            new QRCode(qrContainer, { text: `upi://pay?pa=${UPI_ID}&pn=Hotel%20Patil%20Wada&am=${amount}&cu=INR`, width: 100, height: 100, colorDark: "#000", colorLight: "#fff", correctLevel: QRCode.CorrectLevel.L });
+            qrText.style.display = "block"; 
+        } else { qrText.style.display = "none"; }
+    }
+
+    function checkoutAndSave() {
+        if (currentBill.length === 0) {
+            showToast("Bill is empty!", "warning");
+            return;
+        }
+
+        showConfirm("Checkout", "Save this bill and clear the cart?", "Checkout", () => {
+            const finalTotal = currentBill.reduce((sum, item) => sum + (item.qty * item.price), 0);
+            salesHistory.push({ date: new Date().toISOString(), totalAmount: finalTotal });
+            
+            localStorage.setItem('patilWadaSales', JSON.stringify(salesHistory));
+            currentBill = [];
+            renderBillTable();
+            updateDateDisplay();
+            renderHistoryTable(); 
+            calculateReports();
+            
+            showToast("Checkout Complete! Bill Saved.", "success");
+        }, false);
+    }
+
+    // ==========================================
+    // ADMIN PANEL 
+    // ==========================================
+    
+    function togglePortionInputs() {
+        const hasPortions = document.getElementById('hasPortions').checked;
+        document.getElementById('singlePriceDiv').style.display = hasPortions ? 'none' : 'block';
+        document.getElementById('portionPriceDiv').style.display = hasPortions ? 'flex' : 'none';
+    }
+
+    function saveMenuItem() {
+        const name = document.getElementById('newMenuName').value.trim();
+        const hasPortions = document.getElementById('hasPortions').checked;
+        
+        if (!name) return showToast('Please enter an item name.', 'warning');
+
+        if (hasPortions) {
+            const halfPrice = parseFloat(document.getElementById('halfPrice').value);
+            const fullPrice = parseFloat(document.getElementById('fullPrice').value);
+            if (isNaN(halfPrice) || isNaN(fullPrice)) return showToast('Enter valid Half and Full prices.', 'warning');
+            menuItems.push({ name: name, isPortion: true, halfPrice: halfPrice, fullPrice: fullPrice });
+        } else {
+            const price = parseFloat(document.getElementById('newMenuPrice').value);
+            if (isNaN(price)) return showToast('Enter a valid price.', 'warning');
+            menuItems.push({ name: name, isPortion: false, price: price });
+        }
+
+        localStorage.setItem('patilWadaMenu', JSON.stringify(menuItems));
+        
+        document.getElementById('newMenuName').value = '';
+        document.getElementById('newMenuPrice').value = '';
+        document.getElementById('halfPrice').value = '';
+        document.getElementById('fullPrice').value = '';
+        document.getElementById('hasPortions').checked = false;
+        togglePortionInputs();
+
+        updateAdminTable(); 
+        renderMenuGrid();
+        showToast(`Added ${name} to Menu`, "success");
+    }
+
+    function deleteMenuItem(index) {
+        showConfirm("Delete Item", "Are you sure you want to remove this item from the menu?", "Delete", () => {
+            menuItems.splice(index, 1);
+            localStorage.setItem('patilWadaMenu', JSON.stringify(menuItems));
+            updateAdminTable(); renderMenuGrid();
+            showToast("Item deleted", "success");
+        });
+    }
+
+    function updateAdminTable() {
+        const tbody = document.getElementById('menuTableBody');
+        if(menuItems.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3"><div class="empty-state">No items added yet.</div></td></tr>';
+            return;
+        }
+        tbody.innerHTML = menuItems.map((item, index) => {
+            const priceText = item.isPortion ? `<span style="font-size:11px; color:#64748b; font-weight:600;">H: ₹${item.halfPrice} <br> F: ₹${item.fullPrice}</span>` : `₹${item.price}`;
+            return `<tr><td style="font-weight:600;">${item.name}</td><td>${priceText}</td><td><button class="delete-btn" onclick="deleteMenuItem(${index})">Remove</button></td></tr>`;
+        }).join('');
+    }
+
+    // ==========================================
+    // BLUETOOTH PRINTING LOGIC
+    // ==========================================
+    
+    async function connectBluetooth() {
+        if (!navigator.bluetooth) return showToast("Web Bluetooth is not supported on this browser.", "error");
+        try {
+            document.getElementById('btStatus').innerText = "Pairing...";
+            document.getElementById('btStatus').classList.remove('connected');
+            const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455'] });
+            const server = await device.gatt.connect();
+            const services = await server.getPrimaryServices();
+            for (let service of services) {
+                const characteristics = await service.getCharacteristics();
+                for (let characteristic of characteristics) {
+                    if (characteristic.properties.write || characteristic.properties.writeWithoutResponse) {
+                        printCharacteristic = characteristic;
+                        document.getElementById('btStatus').innerText = "🟢 Connected: " + device.name;
+                        document.getElementById('btStatus').classList.add('connected');
+                        showToast("Printer Connected!", "success");
+                        return;
+                    }
+                }
+            }
+        } catch (error) { 
+            console.error(error); 
+            document.getElementById('btStatus').innerText = "Connection Failed / Cancelled"; 
+            showToast("Bluetooth connection failed.", "error");
+        }
+    }
+
+    async function printViaBluetooth() {
+        if (!printCharacteristic) return showToast("Click 'Connect BT Printer' first!", "warning");
+        if (currentBill.length === 0) return showToast("Bill is empty!", "warning");
+        try {
+            showToast("Sending to printer...", "success");
+            const padRight = (str, len) => str.padEnd(len, ' ').substring(0, len);
+            const padLeft = (str, len) => str.padStart(len, ' ').substring(0, len);
+            const center = (str) => str.padStart(Math.floor((32 + str.length) / 2), ' ').padEnd(32, ' ');
+            
+            let r = center("HOTEL PATIL WADA") + "\n" + center("Customer Bill") + "\n" + "-".repeat(32) + "\n";
+            r += padRight("Item", 16) + padLeft("Qty", 6) + padLeft("Total", 10) + "\n" + "-".repeat(32) + "\n";
+            
+            let grandTotal = 0;
+            currentBill.forEach(item => {
+                let itemTotal = item.qty * item.price; grandTotal += itemTotal;
+                r += padRight(item.name.substring(0, 15), 16) + padLeft(item.qty.toString(), 6) + padLeft(itemTotal.toString(), 10) + "\n";
+            });
+            
+            r += "-".repeat(32) + "\n" + padRight("GRAND TOTAL:", 22) + padLeft("Rs " + grandTotal, 10) + "\n" + "-".repeat(32) + "\n";
+            r += center("Scan to Pay UPI:") + "\n" + center(UPI_ID) + "\n\n" + center("Thank you!") + "\n\n\n\n";
+
+            const data = new TextEncoder().encode("\x1B\x40" + r);
+            for (let i = 0; i < data.length; i += 20) await printCharacteristic.writeValue(data.slice(i, i + 20));
+        } catch (error) { 
+            document.getElementById('btStatus').innerText = "Printer Disconnected"; 
+            printCharacteristic = null; 
+            showToast("Print failed. Connection lost.", "error");
+        }
+    }
+
+    // ==========================================
+    // TRANSACTIONS, HISTORY, SYNC
+    // ==========================================
+
+    function addTransaction() {
+        const name = document.getElementById('payeeName').value.trim();
+        const reason = document.getElementById('payeeReason').value.trim();
+        const amount = parseFloat(document.getElementById('payeeAmount').value);
+        
+        if (!name || !reason || isNaN(amount) || amount <= 0) return showToast('Fill all fields correctly.', 'warning');
+        
+        pendingTransactions.push({ date: new Date().toISOString(), name: name, reason: reason, amount: amount });
+        localStorage.setItem('patilWadaTransactions', JSON.stringify(pendingTransactions));
+        
+        document.getElementById('payeeName').value = ''; 
+        document.getElementById('payeeReason').value = ''; 
+        document.getElementById('payeeAmount').value = '';
+        renderTransactionsTable();
+        showToast("Payable saved.", "success");
+    }
+
+    function renderTransactionsTable() {
+        const tbody = document.getElementById('transactionsTableBody');
+        let totalPending = 0;
+        if (pendingTransactions.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state">No pending payments.</div></td></tr>';
+        } else {
+            tbody.innerHTML = pendingTransactions.map((tx, index) => {
+                totalPending += tx.amount;
+                return `<tr><td style="font-size: 11px;">${new Date(tx.date).toLocaleDateString()}</td><td style="font-weight: 600;">${tx.name}</td><td style="color:#64748b;">${tx.reason}</td><td style="color: var(--danger); font-weight: bold;">₹${tx.amount}</td><td><button class="paid-btn" onclick="clearTransaction(${index})">Mark Paid</button></td></tr>`;
+            }).join('');
+        }
+        document.getElementById('transactionsTotalDisplay').innerText = `₹${totalPending}`;
+    }
+
+    function clearTransaction(index) {
+        showConfirm("Mark as Paid", "Are you sure this amount has been paid?", "Yes, Paid", () => {
+            pendingTransactions.splice(index, 1); 
+            localStorage.setItem('patilWadaTransactions', JSON.stringify(pendingTransactions)); 
+            renderTransactionsTable(); 
+            showToast("Payment cleared.", "success");
+        }, false);
+    }
+
+    function calculateReports() {
+        let dailyTotal = 0, monthlyTotal = 0;
+        const todayString = new Date().toDateString(); 
+        const currentMonth = new Date().getMonth(), currentYear = new Date().getFullYear();
+        salesHistory.forEach(order => {
+            const d = new Date(order.date);
+            if (d.toDateString() === todayString) dailyTotal += order.totalAmount;
+            if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) monthlyTotal += order.totalAmount;
+        });
+        document.getElementById('dailySales').innerText = `₹${dailyTotal}`; 
+        document.getElementById('monthlySales').innerText = `₹${monthlyTotal}`;
+    }
+
+    function renderHistoryTable(data = salesHistory) {
+        const tbody = document.getElementById('historyTableBody');
+        let viewTotal = 0;
+        const sortedData = [...data].sort((a, b) => new Date(b.date) - new Date(a.date));
+        if (sortedData.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3"><div class="empty-state">No records found.</div></td></tr>';
+        } else {
+            tbody.innerHTML = sortedData.map(order => {
+                viewTotal += order.totalAmount;
+                const originalIndex = salesHistory.indexOf(order);
+                return `<tr><td style="font-size:12px; color:#475569;">${new Date(order.date).toLocaleDateString()} <span style="font-weight:bold; color:var(--dark);">${new Date(order.date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span></td><td style="font-weight: 700; color: var(--success);">₹${order.totalAmount}</td><td><button class="delete-btn" onclick="deleteHistoryRecord(${originalIndex})">Delete</button></td></tr>`;
+            }).join('');
+        }
+        document.getElementById('historyTotalDisplay').innerText = `₹${viewTotal}`;
+    }
+
+    function filterHistory() {
+        const searchDate = document.getElementById('searchDate').value;
+        if (!searchDate) return renderHistoryTable();
+        renderHistoryTable(salesHistory.filter(o => { const d = new Date(o.date); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === searchDate; }));
+    }
+
+    function deleteHistoryRecord(index) {
+        showConfirm("Delete Record", "This will permanently remove this sale from your totals.", "Delete", () => {
+            salesHistory.splice(index, 1); 
+            localStorage.setItem('patilWadaSales', JSON.stringify(salesHistory)); 
+            filterHistory(); 
+            calculateReports(); 
+            showToast("Record deleted.", "success");
+        });
+    }
+
+    function exportData() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ menu: menuItems, sales: salesHistory, transactions: pendingTransactions }));
+        const a = document.createElement('a'); a.href = dataStr; a.download = "PatilWada_Backup_" + new Date().toLocaleDateString().replace(/\//g, '-') + ".json"; document.body.appendChild(a); a.click(); a.remove();
+        showToast("Backup Downloaded", "success");
+    }
+
+    function importData() {
+        const file = document.getElementById('importFile').files[0];
+        if (!file) return showToast("Select a file first.", "warning");
+        
+        showConfirm("Import Data", "This will overwrite all current device data. Proceed?", "Overwrite Data", () => {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    menuItems = data.menu || []; salesHistory = data.sales || []; pendingTransactions = data.transactions || [];
+                    localStorage.setItem('patilWadaMenu', JSON.stringify(menuItems)); 
+                    localStorage.setItem('patilWadaSales', JSON.stringify(salesHistory)); 
+                    localStorage.setItem('patilWadaTransactions', JSON.stringify(pendingTransactions));
+                    updateAdminTable(); renderMenuGrid(); calculateReports(); renderHistoryTable(); renderTransactionsTable(); 
+                    document.getElementById('importFile').value = '';
+                    showToast("Data Imported Successfully!", "success");
+                } catch (err) { showToast("Invalid backup file.", "error"); }
+            };
+            reader.readAsText(file);
+        });
+    }
+</script>
+
+</body>
+</html>
